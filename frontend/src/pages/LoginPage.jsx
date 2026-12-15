@@ -1,9 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useAuth } from '../auth/AuthContext'
+import { wakeUp } from '../api'
 import { Orbs, Tilt } from '../components/Scene3D'
 import WelcomeHero from '../components/WelcomeHero'
 import {  Link,Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+
+// Demo learner for recruiters. Set both in frontend/.env.local and in Vercel → Environment Variables.
+// If they are empty, the demo button is simply not shown.
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || ''
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD || ''
 
 export default function LoginPage() {
   const { user, login, register } = useAuth()
@@ -14,6 +20,33 @@ const [mode, setMode] = useState(searchParams.get('mode') === 'signup' ? 'signup
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const demoStarted = useRef(false)
+
+  // Start waking the sleeping backend as soon as the page opens
+  useEffect(() => { wakeUp() }, [])
+
+  // A link like /login?demo=1 logs the visitor straight into the demo account
+  useEffect(() => {
+    if (searchParams.get('demo') === '1' && DEMO_EMAIL && !user && !demoStarted.current) {
+      demoStarted.current = true
+      tryDemo()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function tryDemo() {
+    setError('')
+    setBusy(true)
+    try {
+      await login(DEMO_EMAIL, DEMO_PASSWORD)
+      navigate('/home')
+    } catch (err) {
+      setError(err.status === 401
+        ? 'The demo account is not available right now. Please create a free account instead, it takes 20 seconds.'
+        : err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (user) return <Navigate to="/home" replace />
 
@@ -125,7 +158,28 @@ const [mode, setMode] = useState(searchParams.get('mode') === 'signup' ? 'signup
                 <button type="submit" className="btn btn-primary" disabled={busy} style={{ padding: '12px', fontSize: 16 }}>
                   {busy ? 'Please wait…' : mode === 'login' ? 'Log in' : 'Create account'}
                 </button>
+
+                {busy && (
+                  <div className="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: -6 }}>
+                    The first login can take up to a minute while the free server wakes up.
+                  </div>
+                )}
               </form>
+
+              {DEMO_EMAIL && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 18 }}>
+                  <div className="muted" style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                    <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />or<span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
+                  </div>
+                  <button type="button" className="btn" onClick={tryDemo} disabled={busy}
+                          style={{ padding: '12px', fontSize: 16, fontWeight: 600 }}>
+                    🎓 Try the demo, no sign-up
+                  </button>
+                  <div className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+                    Logs you in as a demo learner with three ready courses.
+                  </div>
+                </div>
+              )}
 
               <p className="muted" style={{ textAlign: 'center', marginTop: 20, fontSize: 14 }}>
                 {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}

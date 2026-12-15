@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, apiStream } from '../api'
+import { api, apiStream, friendlyChatError } from '../api'
 import AnswerText, { analyse, citedMoments } from './AnswerText'
 import ChatComposer from './ChatComposer'
 import { speak, stopSpeaking, createRecognizer } from './speech'
@@ -166,7 +166,7 @@ const starters = STARTERS[language] ?? STARTERS.English
         } else if (ev.type === 'error') {
           finished = true
           setMessages((m) => m.filter((x) => x.id !== answerId))
-          setError(ev.message)
+          setError(friendlyChatError(ev.message))
         }
       })
       if (!finished) {
